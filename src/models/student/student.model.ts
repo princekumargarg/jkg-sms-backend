@@ -1,89 +1,40 @@
 import mongoose, { Schema, Document } from "mongoose";
+import { IStudent, IEnrollment, IRegistrationFee, StudentStatus, EnrollmentStatus } from "../../modules/student/student.types";
 
-export interface IRegistrationFee {
-    amount: number;
-    paymentDate?: Date;
-    transactionId?: string;
-    receiptNo?: string;
-}
 
-export interface IEnrollment {
-    academicYear: string;
-    class: string;
-    rollNo?: string;
-    dateOfAdmission: Date;
-    dateOfPromotion?: Date;
-    status: "Active" | "Promoted" | "Passed" | "Left";
-}
-
-export interface IStudent extends Document {
-    regno: string;
-    addno?: string;
-    classapplyingfor?: string;
-    medium?: string;
-    fname: string;
-    mname?: string;
-    lname: string;
-    dob?: Date;
-    dobday?: string;
-    dobmonth?: string;
-    dobyear?: string;
-    fathername?: string;
-    mothername?: string;
-    qualfather?: string;
-    qualmother?: string;
-    incomefather?: string;
-    incomemother?: string;
-    mobileno?: string;
-    residenceno?: string;
-    address?: string;
-    state?: string;
-    hometown?: string;
-    pincode?: string;
-    religion?: string;
-    caste?: string;
-    nationality?: string;
-    adharno?: string;
-    image?: string;
-    lastinstitute?: string;
-    extracurricular?: string;
-    occupationofguardian?: string;
-    occupationnameofguardian?: string;
-    occupationaddressguarding?: string;
-    status: "Registered" | "Admitted" | "Rejected" | "Alumni";
-    registrationFee: IRegistrationFee;
-    enrollments: IEnrollment[];
-}
-
-const RegistrationFeeSchema = new Schema<IRegistrationFee>({
-    amount: { type: Number, default: 500 },
+export const RegistrationFeeSchema = new Schema<IRegistrationFee>({
+    amount: { type: Number, default: 500, min: [0, "Amount cannot be negative"] },
     paymentDate: { type: Date },
     transactionId: { type: String },
     receiptNo: { type: String },
 });
 
-const EnrollmentSchema = new Schema<IEnrollment>({
-    academicYear: { type: String, required: true },
-    class: { type: String, required: true },
+// Enrollment Schema
+export const EnrollmentSchema = new Schema<IEnrollment>({
+    academicYear: { type: String, required: [true, "Academic Year is required"] },
+    class: { type: String, required: [true, "Class is required"] },
     rollNo: { type: String },
-    dateOfAdmission: { type: Date, required: true },
-    dateOfPromotion: { type: Date },
+    dateOfAdmission: {
+        type: Date,
+        required: [true, "Admission date is required"],
+        default: Date.now   // auto set to current date
+    }, dateOfPromotion: { type: Date },
     status: {
         type: String,
-        enum: ["Active", "Promoted", "Passed", "Left"],
-        default: "Active",
+        enum: Object.values(EnrollmentStatus), // use enum from types
+        default: EnrollmentStatus.Active,
     },
 });
 
 const StudentSchema = new Schema<IStudent>(
     {
-        regno: { type: String, unique: true, required: true },
+        regno: { type: String, unique: true, required: [true, "Registration number is required"] },
         addno: { type: String },
         classapplyingfor: { type: String },
         medium: { type: String },
-        fname: { type: String, required: true },
+        fname: { type: String, required: [true, "First name is required"] },
         mname: { type: String },
-        lname: { type: String, required: true },
+        lname: { type: String, required: [true, "Last name is required"] },
         dob: { type: Date },
         dobday: { type: String },
         dobmonth: { type: String },
@@ -94,27 +45,49 @@ const StudentSchema = new Schema<IStudent>(
         qualmother: { type: String },
         incomefather: { type: String },
         incomemother: { type: String },
-        mobileno: { type: String },
+        mobileno: {
+            type: String,
+            validate: {
+                validator: function (v: string) {
+                    return /^\d{10}$/.test(v);
+                },
+                message: "Mobile number must be 10 digits",
+            },
+        },
         residenceno: { type: String },
         address: { type: String },
         state: { type: String },
         hometown: { type: String },
-        pincode: { type: String },
+        pincode: {
+            type: String,
+            validate: {
+                validator: function (v: string) {
+                    return /^\d{6}$/.test(v);
+                },
+                message: "Pincode must be 6 digits",
+            },
+        },
         religion: { type: String },
         caste: { type: String },
         nationality: { type: String },
-        adharno: { type: String },
+        adharno: {
+            type: String,
+            required: true,
+            unique: true,
+            validate: {
+                validator: function (v: string) {
+                    return /^\d{12}$/.test(v);
+                },
+                message: "Aadhar number must be 12 digits",
+            },
+        },
         image: { type: String },
         lastinstitute: { type: String },
         extracurricular: { type: String },
         occupationofguardian: { type: String },
         occupationnameofguardian: { type: String },
         occupationaddressguarding: { type: String },
-        status: {
-            type: String,
-            enum: ["Registered", "Admitted", "Rejected", "Alumni"],
-            default: "Registered",
-        },
+        status: { type: String, enum: Object.values(StudentStatus), default: StudentStatus.Registered },
         registrationFee: { type: RegistrationFeeSchema, default: {} },
         enrollments: { type: [EnrollmentSchema], default: [] },
     },

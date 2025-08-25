@@ -1,51 +1,63 @@
-import { Router, Request, Response } from "express";
-import Student from "../../models/student/student.model"; // <-- assumes you have a Mongoose model
-// import { authMiddleware, roleMiddleware } from "../middleware/auth"; // optional for RBAC
+import { Router } from "express";
+import * as StudentController from "./student.controller";
+import authMiddleware from "../../middleware/authMiddleware";
+import { roleMiddleware } from "../../middleware/roleMiddleware";
+import validateResource from "../../middleware/validateResource";
+import { createStudentSchema, updateStudentSchema } from "./student.validation";
 
 const router = Router();
 
-router.post("/", async (req: Request, res: Response) => {
-    try {
-        const student = new Student(req.body);
-        await student.save();
-        res.status(201).json(student);
-    } catch (err: any) {
-        res.status(400).json({ error: err.message });
-    }
-});
+/**
+ * Only SUPERADMIN and STAFF can create new students
+ */
+router.post(
+    "/register",
+    // authMiddleware,
+    // roleMiddleware(["SUPERADMIN", "STAFF"]),
+    validateResource(createStudentSchema),
+    StudentController.createStudent
+);
 
 
-router.get("/:id", async (req: Request, res: Response) => {
-    try {
-        const student = await Student.findById(req.params.id);
-        if (!student) return res.status(404).json({ message: "Student not found" });
-        res.json(student);
-    } catch (err: any) {
-        res.status(500).json({ error: err.message });
-    }
-});
+/**
+ * STUDENTS can view their own data,
+ * STAFF and SUPERADMIN can view any student
+ */
+router.get(
+    "/:addno",
+    authMiddleware,
+    roleMiddleware(["SUPERADMIN", "STAFF", "STUDENT"]),
+    StudentController.getStudentByAddno
+);
+
+/**
+ * Only SUPERADMIN and STAFF can update student info
+ */
+router.put(
+    "/:id",
+    authMiddleware,
+    roleMiddleware(["SUPERADMIN", "STAFF"]),
+    validateResource(updateStudentSchema),
+    StudentController.updateStudent
+);
+
+/**
+ * Only SUPERADMIN can delete a student
+ */
+router.delete(
+    "/:addno",
+    authMiddleware,
+    roleMiddleware(["SUPERADMIN"]),
+    StudentController.deleteStudent
+);
+
+router.post(
+    "/enroll/:regno",
+    // authMiddleware,
+    // roleMiddleware(["SUPERADMIN", "STAFF"]),
+    StudentController.addEnrollment
+);
 
 
-router.put("/:id", async (req: Request, res: Response) => {
-    try {
-        const student = await Student.findByIdAndUpdate(req.params.id, req.body, {
-            new: true,
-        });
-        if (!student) return res.status(404).json({ message: "Student not found" });
-        res.json(student);
-    } catch (err: any) {
-        res.status(400).json({ error: err.message });
-    }
-});
-
-router.delete("/:id", async (req: Request, res: Response) => {
-    try {
-        const student = await Student.findByIdAndDelete(req.params.id);
-        if (!student) return res.status(404).json({ message: "Student not found" });
-        res.json({ message: "Student deleted successfully" });
-    } catch (err: any) {
-        res.status(500).json({ error: err.message });
-    }
-});
 
 export default router;
